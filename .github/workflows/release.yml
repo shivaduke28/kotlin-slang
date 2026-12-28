@@ -40,6 +40,20 @@ jobs:
         with:
           submodules: recursive
 
+      # Slang derives its version from `git describe --tags`, but the checkout is
+      # shallow and has no tags, so the build would fall back to 0.0.0-unknown.
+      - name: Fetch the Slang version tag
+        run: |
+          commit=$(git -C slang rev-parse HEAD)
+          tag=$(git -C slang ls-remote --tags origin 'v20*' \
+            | awk -v c="$commit" '$1 == c { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2; exit }')
+          if [ -z "$tag" ]; then
+            echo "Error: slang is pinned to $commit, which has no version tag"
+            exit 1
+          fi
+          git -C slang fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git -C slang describe --tags --exact-match --match 'v20*'
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
